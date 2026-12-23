@@ -19,7 +19,8 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
+
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
@@ -123,11 +124,6 @@ public class TaiKhoanBenhNhanController {
             sessionId = UUID.randomUUID().toString();
         }
 
-        long refreshExpiryMs = 604800000L; // 7 days
-        LocalDateTime expiryDate = LocalDateTime.ofInstant(
-            Instant.ofEpochMilli(System.currentTimeMillis() + refreshExpiryMs),
-            ZoneId.systemDefault()
-        );
 
         String newToken;
         String newRefreshToken;
@@ -139,11 +135,23 @@ public class TaiKhoanBenhNhanController {
                     username, maTaiKhoanBn, role, maBenhNhan, "", sessionId
             );
         } else {
+
+            if (rotationResult.revokedToken == null
+                    || rotationResult.revokedToken.getExpiryDate() == null) {
+                return ResponseEntity.status(401).body(Map.of(
+                        "message", "Refresh token không hợp lệ hoặc đã hết hạn!"
+                ));
+            }
+            LocalDateTime expiryDate = rotationResult.revokedToken.getExpiryDate();
+            Date jwtExpiryDate = Date.from(
+                    expiryDate.atZone(ZoneId.systemDefault()).toInstant()
+            );
+
             newToken = jwtUtils.generatePatientTokenWithMaBenhNhan(
                     username, maTaiKhoanBn, role, maBenhNhan, "", sessionId
             );
             newRefreshToken = jwtUtils.generateRefreshToken(
-                    username, maTaiKhoanBn, role, maBenhNhan, "", sessionId
+                    username, maTaiKhoanBn, role, maBenhNhan, "", sessionId, jwtExpiryDate
             );
             RefreshToken savedToken = refreshTokenService.saveRefreshToken(
                     newRefreshToken, username, "PATIENT", expiryDate, sessionId
@@ -368,6 +376,9 @@ public class TaiKhoanBenhNhanController {
         String username = account.getUsername() != null ? account.getUsername() : account.getEmail();
 
         String sessionId = UUID.randomUUID().toString();
+        Date refreshExpiryDate = new Date(
+                System.currentTimeMillis() + jwtUtils.getRefreshExpirationTime()
+        );
 
         String token = jwtUtils.generatePatientTokenWithMaBenhNhan(
                 username,
@@ -384,15 +395,15 @@ public class TaiKhoanBenhNhanController {
                 account.getVaiTro(),
                 account.getMaBenhNhan(),
                 account.getEmail(),
-                sessionId
+                sessionId,
+                refreshExpiryDate
         );
 
         // revoke token cũ trước khi tạo mới, tránh tích lũy
         refreshTokenService.revokeAllByUsername(username, "PATIENT", TokenRevokeReason.LOGIN_REPLACED);
 
-        long refreshExpiryMs = 604800000L; // 7 days
         LocalDateTime expiryDate = LocalDateTime.ofInstant(
-            Instant.ofEpochMilli(System.currentTimeMillis() + refreshExpiryMs),
+            refreshExpiryDate.toInstant(),
             ZoneId.systemDefault()
         );
         refreshTokenService.saveRefreshToken(refreshToken, username, "PATIENT", expiryDate, sessionId);

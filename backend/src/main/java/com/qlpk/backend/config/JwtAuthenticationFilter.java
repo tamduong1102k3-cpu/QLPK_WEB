@@ -77,6 +77,16 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(7);
             
             if (jwtUtils.validateToken(token)) {
+
+                if (jwtUtils.isRefreshToken(token)) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write(objectMapper.writeValueAsString(
+                        Map.of("message", "Token không phải là access token hợp lệ.")
+                    ));
+                    return;
+                }
+
                 String username = jwtUtils.getUsernameFromToken(token);
                 String role = jwtUtils.getRoleFromToken(token);
                 

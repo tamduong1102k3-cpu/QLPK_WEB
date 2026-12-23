@@ -41,3 +41,6 @@ backups/
 .git_disabled_current/
 .git_disabled/
 .git/
+target/
+.env
+src/main/resources/firebase-service-account.json

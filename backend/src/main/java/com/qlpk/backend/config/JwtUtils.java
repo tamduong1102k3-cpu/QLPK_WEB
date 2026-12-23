@@ -27,6 +27,12 @@ public class JwtUtils {
 
     private SecretKey secretKey;
 
+
+    public long getRefreshExpirationTime() {
+        return refreshExpirationTime;
+    }
+
+
     @PostConstruct
     public void init() {
      
@@ -86,6 +92,15 @@ public class JwtUtils {
 
     // refresh token sống lâu hơn access (mặc định 7 ngày)
     public String generateRefreshToken(String username, Integer maTaiKhoanBn, String role, Integer maBenhNhan, String email, String sessionId) {
+
+        return generateRefreshToken(
+                username, maTaiKhoanBn, role, maBenhNhan, email, sessionId,
+                new Date(System.currentTimeMillis() + refreshExpirationTime)
+        );
+    }
+
+    public String generateRefreshToken(String username, Integer maTaiKhoanBn, String role, Integer maBenhNhan, String email, String sessionId, Date expirationDate) {
+
         return Jwts.builder()
                 .setSubject(username)
                 .addClaims(Map.of(
@@ -97,7 +112,11 @@ public class JwtUtils {
                     "sid", sessionId != null ? sessionId : ""
                 ))
                 .setIssuedAt(new Date())
+
+                .setExpiration(expirationDate)
+
                 .setExpiration(new Date(System.currentTimeMillis() + refreshExpirationTime))
+
                 .signWith(secretKey)
                 .compact();
     }
